@@ -1,0 +1,5 @@
+import {
+  "chenxuancheng3-create/moontraj",
+}
+
+pkgtype(kind: "executable")

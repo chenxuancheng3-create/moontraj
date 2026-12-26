@@ -1,0 +1,42 @@
+name: MoonBit verification
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        target: [wasm-gc, js]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MoonBit (Linux)
+        if: runner.os == 'Linux'
+        run: curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s 1.0.0-rc3+59b6157b9
+      - name: Install MoonBit (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:MOONBIT_INSTALL_VERSION = "1.0.0-rc3+59b6157b9"
+          irm https://cli.moonbitlang.com/install/powershell.ps1 | iex
+      - name: Toolchain and checks
+        shell: pwsh
+        run: |
+          $env:PATH = "$HOME/.moon/bin" + [IO.Path]::PathSeparator + $env:PATH
+          moon version --all
+          if ($LASTEXITCODE -ne 0) { throw "toolchain check failed" }
+          moon fmt --check
+          if ($LASTEXITCODE -ne 0) { throw "format check failed" }
+          moon check --deny-warn --target ${{ matrix.target }}
+          if ($LASTEXITCODE -ne 0) { throw "type check failed" }
+          moon build --target ${{ matrix.target }}
+          if ($LASTEXITCODE -ne 0) { throw "build failed" }
+          moon test --deny-warn --target ${{ matrix.target }}
+          if ($LASTEXITCODE -ne 0) { throw "tests failed" }
+          moon run cmd/demo --target ${{ matrix.target }}
+          if ($LASTEXITCODE -ne 0) { throw "demo failed" }
